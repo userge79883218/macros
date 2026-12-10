@@ -6,7 +6,8 @@ import { app } from './fb.js';
 export const APP_CHECK_SITE_KEY = '';
 
 // Se prueban en orden: si un modelo deja de existir, se usa el siguiente.
-const MODELS = ['gemini-3-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash'];
+// Modelos sin facturación (plan gratuito), del más capaz al más ligero. Si uno no existe, se prueba el siguiente.
+const MODELS = ['gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
 
 let sdk;
 async function load() {
