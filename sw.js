@@ -1,6 +1,6 @@
 // Service worker: guarda la app para que abra sin conexión.
 // Sube VERSION en cada publicación para que el móvil descargue los cambios.
-const VERSION = 'v1.16.2';
+const VERSION = 'v1.17.0';
 const CACHE = `macros-${VERSION}`;
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest',

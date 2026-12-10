@@ -70,19 +70,19 @@ export function renderHome(root) {
     root.innerHTML = `
       <header class="topbar"><h1>Despensa</h1></header>
       <div class="seg">${segs.map(([k, v]) => `<button class="seg-btn ${k === zone ? 'on' : ''}" data-zone="${k}">${v}${k === 'cesta' ? (pending ? ` (${pending})` : '') : counts[k] ? ` (${counts[k]})` : ''}</button>`).join('')}</div>
+      <div class="quick">
+        <button class="btn primary" id="hm-add">+ Añadir producto</button>
+        <button class="btn" id="hm-scan">Escanear compra</button>
+      </div>
+      <button class="btn full" id="hm-receipt">Ticket o pedido online</button>
       ${forecastCard()}
       ${soon.length && zone !== 'congelador' ? `<p class="note">${soon.length === 1 ? '1 producto caduca' : `${soon.length} productos caducan`} en 2 días o menos. Tócalo para gastarlo o congelarlo.</p>` : ''}
       <section class="card">
         ${list.length ? `<div class="list">${list.map((it) => `<button class="row" data-inv="${esc(it.id)}">
             <div class="row-main"><div class="row-title">${esc(it.name)}</div><div class="row-sub">${invLabel(it)}${dl.has(it.productId) && it.zone !== 'congelador' ? ` · te dura ≈ ${dl.get(it.productId)} día${dl.get(it.productId) === 1 ? '' : 's'}` : ''}</div></div>
             ${urgency(it) ? `<span class="dot ${urgency(it)}"></span>` : ''}</button>`).join('')}</div>`
-          : `<p class="muted pad">${zone === 'congelador' ? 'Nada en el congelador.' : `La ${ZONES[zone].toLowerCase()} está vacía.`} Añade la compra con los botones de abajo.</p>`}
+          : `<p class="muted pad">${zone === 'congelador' ? 'Nada en el congelador.' : `La ${ZONES[zone].toLowerCase()} está vacía.`} Añade la compra con los botones de arriba.</p>`}
       </section>
-      <div class="quick">
-        <button class="btn" id="hm-scan">Escanear compra</button>
-        <button class="btn" id="hm-add">Buscar y añadir</button>
-      </div>
-      <button class="btn full" id="hm-receipt">Ticket o pedido online</button>
       <div class="spacer"></div>`;
   }
   if (!root.dataset.basketBound) {

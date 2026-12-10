@@ -1,4 +1,5 @@
 // Recetas: catálogo inicial y "Descubrir" con Spoonacular según lo que tienes en casa.
+import { guessWhen } from './add.js';
 import { state, saveProduct, saveMeal, saveProfile, deleteMeal } from '../store.js';
 import { FOODS } from '../foods.js';
 import { CATALOG } from '../catalog.js';
@@ -16,7 +17,7 @@ function genericProduct(name) {
 
 function addFromCatalog([name, type, servings, tags, ings]) {
   const items = ings.map(([food, grams]) => { const p = genericProduct(food); return p ? { productId: p.id, name: p.name, grams } : null; }).filter(Boolean);
-  return saveMeal({ type, name, servings, items, source: 'catalogo' });
+  return saveMeal({ type, name, servings, items, source: 'catalogo', when: type === 'receta' ? guessWhen(name) : [] });
 }
 
 const TYPE_TXT = { receta: 'Receta', main: 'Main', side: 'Side' };
@@ -51,7 +52,7 @@ function addFromRecetario(r) {
     ...(r.tips.length ? ['', ...r.tips] : []),
     ...(r.note ? ['', `Nota: ${r.note}`] : []),
   ].join('\n');
-  return saveMeal({ type: 'receta', name: r.name, servings: r.servings, tags: [], items, notes, source: 'recetario', recetarioId: r.id, sourceUrl: '' });
+  return saveMeal({ type: 'receta', name: r.name, servings: r.servings, tags: [], items, notes, source: 'recetario', recetarioId: r.id, sourceUrl: '', when: guessWhen(r.name) });
 }
 
 // Todas las recetas (las de ejemplo y las del recetario) en una sola lista, sin apartados.

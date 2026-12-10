@@ -82,7 +82,9 @@ export async function suggestFor(slot, date = state.date) {
     const haveFrac = covered / tot;
     const haveCount = c.perItems.filter((i) => i.have >= i.g * best.x * 0.8).length;
     let s = best.s - 0.6 * haveFrac - (c.meal ? 0.15 : 0);
-    if (slot === 'desayuno') s += BREAKFAST.test(n) && !NOT_BREAKFAST.test(n) ? -0.3 : 1.5;
+    const w = c.meal?.when || [];
+    if (w.length) s += w.includes(slot) ? -0.4 : 0.8; // lo que tú clasificaste manda
+    else if (slot === 'desayuno') s += BREAKFAST.test(n) && !NOT_BREAKFAST.test(n) ? -0.3 : 1.5;
     else if (slot === 'snacks') s += BREAKFAST.test(n) && !HEAVY.test(n) ? -0.2 : 0.4;
     else s += BREAKFAST.test(n) && !HEAVY.test(n) ? 0.6 : 0;
     out.push({ ...c, x: best.x, mac: best.mac, s, haveFrac, haveCount });

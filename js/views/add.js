@@ -10,6 +10,12 @@ import { FOODS } from '../foods.js';
 
 export const SLOTS = { desayuno: 'Desayuno', comida: 'Comida', cena: 'Cena', snacks: 'Snacks' };
 export const TYPE_LABEL = { main: 'Main', side: 'Side', receta: 'Receta' };
+// Momento del día de una receta (solo para clasificar: se puede añadir a cualquier comida).
+export const WHEN = { desayuno: 'Desayuno', comida: 'Comida', cena: 'Cena', snacks: 'Snack' };
+export const whenText = (m) => (m.when || []).filter((k) => WHEN[k]).map((k) => WHEN[k]).join(' · ');
+const BREAKFASTY = /avena|porridge|yogur|skyr|tostada|tortitas|crepe|batido|smoothie|granola|muesli|cereales|bizcocho|magdalena|desayuno|reques|galleta|pancake|overnight/i;
+// Para recetas que llegan sin clasificar (recetario, ejemplos): una primera estimación que puedes cambiar.
+export const guessWhen = (name) => (BREAKFASTY.test(name) ? ['desayuno', 'snacks'] : ['comida', 'cena']);
 
 export function defaultSlot() {
   const h = new Date().getHours();
@@ -179,7 +185,8 @@ function mealRow(m) {
   const mac = m.type === 'receta' ? mm.perServing : mm.total;
   return `<button class="row" data-mid="${esc(m.id)}">
     <div class="row-main"><div class="row-title">${esc(m.name)}${m.fav ? ' <span class="star">★</span>' : ''}</div>
-    <div class="row-sub">${m.type === 'receta' ? 'por ración · ' : ''}${macroLine(mac)}</div></div>
+    <div class="row-sub">${m.type === 'receta' ? 'por ración · ' : ''}${macroLine(mac)}</div>
+    ${whenText(m) ? `<div class="row-sub when">${esc(whenText(m))}</div>` : ''}</div>
     <span class="badge t-${m.type}">${TYPE_LABEL[m.type]}</span></button>`;
 }
 
@@ -220,10 +227,15 @@ export function openAdd(slot = defaultSlot()) {
     const mealsList = () => {
       const ms = [...state.meals.values()].sort((a, b) => a.name.localeCompare(b.name, 'es'));
       if (!ms.length) return `<p class="muted pad">Aún no tienes mains, sides ni recetas. Créalos en la pestaña Comidas.</p>`;
-      return ['receta', 'main', 'side'].map((t) => {
-        const l = ms.filter((m) => m.type === t);
-        return l.length ? `<h3 class="sec">${TYPE_LABEL[t]}s</h3><div class="list">${l.map(mealRow).join('')}</div>` : '';
-      }).join('');
+      // Primero las pensadas para esta comida; el resto debajo (se pueden añadir igual).
+      const fit = ms.filter((m) => (m.when || []).includes(slot));
+      const rest = ms.filter((m) => !(m.when || []).includes(slot));
+      return (fit.length ? `<h3 class="sec">Para ${SLOTS[slot].toLowerCase()}</h3><div class="list">${fit.map(mealRow).join('')}</div>` : '')
+        + ['receta', 'main', 'side'].map((t) => {
+          const l = rest.filter((m) => m.type === t);
+          const plural = { receta: ['Recetas', 'Otras recetas'], main: ['Mains', 'Otros mains'], side: ['Sides', 'Otros sides'] }[t][fit.length ? 1 : 0];
+          return l.length ? `<h3 class="sec">${plural}</h3><div class="list">${l.map(mealRow).join('')}</div>` : '';
+        }).join('');
     };
     body.addEventListener('click', (e) => {
       const dd = e.target.closest('[data-day]');

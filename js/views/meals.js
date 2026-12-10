@@ -3,22 +3,40 @@ import { state, saveMeal, deleteMeal, deleteProduct, saveProduct } from '../stor
 import { mealMacros, macrosFor } from '../calc.js';
 import { esc, $, $$, sheet, toast, fmt, macroLine, toastAction, enableSwipe, swipeWrap } from '../ui.js';
 import { pickProduct, productForm } from './pickers.js';
-import { TYPE_LABEL } from './add.js';
+import { TYPE_LABEL, WHEN, whenText, guessWhen } from './add.js';
 import { catalogSheet, discoverSheet } from './discover.js';
 
 let tab = 'receta';
+let when = 'todas';
+let migrated = false;
+
+// Las recetas que añadiste del recetario o de los ejemplos antes de existir los momentos reciben una primera estimación.
+function migrateWhen() {
+  if (migrated) return;
+  migrated = true;
+  for (const m of state.meals.values()) {
+    if (m.when === undefined && m.type === 'receta' && (m.source === 'recetario' || m.source === 'catalogo')) saveMeal({ ...m, when: guessWhen(m.name) });
+  }
+}
 
 export function renderMeals(root) {
+  migrateWhen();
   const draw = () => {
     const tabs = [['receta', 'Recetas'], ['main', 'Mains'], ['side', 'Sides'], ['productos', 'Productos']];
     let content;
+    let filters = '';
     if (tab === 'productos') {
       const ps = [...state.products.values()].sort((a, b) => a.name.localeCompare(b.name, 'es'));
       content = ps.length
         ? `<div class="list">${ps.map((p) => swipeWrap('p:' + p.id, `<button class="row" data-pid="${esc(p.id)}"><div class="row-main"><div class="row-title">${esc(p.name)}${p.fav ? ' <span class="star">★</span>' : ''}</div><div class="row-sub">${esc(p.brand || '')}${p.brand ? ' · ' : ''}${fmt(p.per100.kcal)} kcal · P ${fmt(p.per100.p, 1)} · C ${fmt(p.per100.c, 1)} · G ${fmt(p.per100.f, 1)} / 100 g</div></div></button>`)).join('')}</div>`
         : `<p class="muted pad">Los productos que escanees o crees aparecerán aquí.</p>`;
     } else {
-      const ms = [...state.meals.values()].filter((m) => m.type === tab).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+      const all = [...state.meals.values()].filter((m) => m.type === tab).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+      const none = all.filter((m) => !(m.when || []).length).length;
+      const opts = [['todas', 'Todas'], ...Object.entries(WHEN), ...(none ? [['sin', 'Sin clasificar']] : [])];
+      if (!opts.some(([k]) => k === when)) when = 'todas';
+      const ms = all.filter((m) => when === 'todas' || (when === 'sin' ? !(m.when || []).length : (m.when || []).includes(when)));
+      filters = all.length ? `<div class="chips when-chips">${opts.map(([k, v]) => `<button class="chip ${when === k ? 'on' : ''}" data-when="${k}">${v}</button>`).join('')}</div>` : '';
       const empty = {
         receta: 'Las recetas son platos cerrados (p. ej. lentejas) con sus ingredientes y raciones.',
         main: 'Los mains son la base del plato: pollo a la plancha, salmón, pasta…',
@@ -29,16 +47,18 @@ export function renderMeals(root) {
             const mm = mealMacros(m, state.products);
             const mac = m.type === 'receta' ? mm.perServing : mm.total;
             return swipeWrap('m:' + m.id, `<button class="row" data-mid="${esc(m.id)}"><div class="row-main"><div class="row-title">${esc(m.name)}</div>
-              <div class="row-sub">${m.type === 'receta' ? `${m.servings === 1 ? "1 ración" : `${m.servings} raciones`} · por ración: ` : `${fmt(mm.grams)} g · `}${macroLine(mac)}</div></div></button>`);
+              <div class="row-sub">${m.type === 'receta' ? `${m.servings === 1 ? "1 ración" : `${m.servings} raciones`} · por ración: ` : `${fmt(mm.grams)} g · `}${macroLine(mac)}</div>
+              ${whenText(m) ? `<div class="row-sub when">${esc(whenText(m))}</div>` : ''}</div></button>`);
           }).join('')}</div>`
-        : `<p class="muted pad">${empty}</p>`;
+        : `<p class="muted pad">${all.length ? 'No hay ninguna con ese momento del día.' : empty}</p>`;
     }
     root.innerHTML = `
       <header class="topbar"><h1>Comidas</h1></header>
       <div class="tabs">${tabs.map(([k, v]) => `<button class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${v}</button>`).join('')}</div>
+      <button class="btn primary full" id="ml-new">+ ${tab === 'productos' ? 'Nuevo producto' : tab === 'receta' ? 'Nueva receta' : `Nuevo ${TYPE_LABEL[tab].toLowerCase()}`}</button>
+      ${tab === 'receta' ? `<div class="quick"><button class="btn" id="ml-cat">Más recetas</button><button class="btn" id="ml-disc">Con lo que tengo</button></div>` : ''}
+      ${filters}
       <section class="card">${content}</section>
-      ${tab === 'receta' ? `<div class="quick"><button class="btn" id="ml-cat">Más recetas</button><button class="btn" id="ml-disc">Descubrir con lo que tengo</button></div>` : ''}
-      <button class="btn primary full" id="ml-new">+ ${tab === 'productos' ? 'Nuevo producto' : `Nuevo ${TYPE_LABEL[tab].toLowerCase()}`}</button>
       <div class="spacer"></div>`;
   };
   enableSwipe(root, (key) => {
@@ -59,6 +79,8 @@ export function renderMeals(root) {
   root.onclick = (e) => {
     const t = e.target.closest('[data-tab]');
     if (t) { tab = t.dataset.tab; draw(); return; }
+    const w = e.target.closest('[data-when]');
+    if (w) { when = w.dataset.when; draw(); return; }
     const m = e.target.closest('[data-mid]');
     if (m) { editMeal(state.meals.get(m.dataset.mid)); return; }
     const p = e.target.closest('[data-pid]');
@@ -67,7 +89,7 @@ export function renderMeals(root) {
     if (e.target.closest('#ml-disc')) { discoverSheet(); return; }
     if (e.target.closest('#ml-new')) {
       if (tab === 'productos') productForm({}, () => toast('Producto guardado'));
-      else editMeal({ type: tab, name: '', servings: tab === 'receta' ? 2 : 1, items: [], tags: [] });
+      else editMeal({ type: tab, name: '', servings: tab === 'receta' ? 2 : 1, items: [], tags: [], when: ['todas', 'sin'].includes(when) ? [] : [when] });
     }
   };
   draw();
@@ -93,6 +115,7 @@ function editProduct(p) {
 export function editMeal(meal) {
   const m = structuredClone(meal);
   m.items ||= [];
+  m.when ||= [];
   const isRec = m.type === 'receta';
   sheet(meal.id ? `Editar ${TYPE_LABEL[m.type].toLowerCase()}` : `Nuevo ${TYPE_LABEL[m.type].toLowerCase()}`, (body, close) => {
     const draw = () => {
@@ -100,6 +123,8 @@ export function editMeal(meal) {
       body.innerHTML = `
         <label class="field"><span>Nombre</span><input class="input" id="em-name" value="${esc(m.name)}" placeholder="${isRec ? 'Lentejas de mamá' : m.type === 'main' ? 'Pollo a la plancha' : 'Arroz blanco'}"></label>
         <label class="field"><span>Tipo</span><select class="input" id="em-type">${Object.entries(TYPE_LABEL).map(([k, v]) => `<option value="${k}" ${k === m.type ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        <p class="field-t">Momento del día <span class="muted">(puedes elegir varios; podrás añadirla a cualquier comida igualmente)</span></p>
+        <div class="chips">${Object.entries(WHEN).map(([k, v]) => `<button class="chip ${(m.when || []).includes(k) ? 'on' : ''}" data-mwhen="${k}" aria-pressed="${(m.when || []).includes(k)}">${v}</button>`).join('')}</div>
         ${isRec ? `<label class="field"><span>Raciones que salen</span><input class="input" id="em-serv" inputmode="numeric" value="${esc(m.servings)}"></label>` : ''}
         <p class="sec">Ingredientes${isRec ? ' (receta completa)' : ' (una porción)'}</p>
         <div class="list">${m.items.map((it, i) => {
@@ -132,6 +157,14 @@ export function editMeal(meal) {
       if (e.target.matches('[data-g], #em-serv')) { readFields(); draw(); }
     });
     body.addEventListener('click', (e) => {
+      const mw = e.target.closest('[data-mwhen]');
+      if (mw) {
+        readFields();
+        const k = mw.dataset.mwhen;
+        m.when = (m.when || []).includes(k) ? m.when.filter((x) => x !== k) : [...(m.when || []), k];
+        draw();
+        return;
+      }
       const rm = e.target.closest('[data-rm]');
       if (rm) { readFields(); m.items.splice(Number(rm.dataset.rm), 1); draw(); return; }
       if (e.target.closest('#em-add')) {

@@ -77,6 +77,7 @@ export function saveAsRecipeSheet(entries, defaultName = '', { replace = false }
         if (!chosen.length) { toast('Elige al menos un ingrediente'); return; }
         const meal = saveMeal({
           type, name, servings: type === 'receta' ? servings : 1, tags: [],
+          when: [...new Set(entries.map((e) => e.slot).filter(Boolean))],
           items: chosen.map((it) => ({ productId: it.productId, name: prodName(it.productId), grams: it.grams })),
         });
         if (replace) replaceWithMeal(entries, meal, chosen);

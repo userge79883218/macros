@@ -461,3 +461,9 @@ h2 { font-size: 17px; font-weight: 700; }
 .tabs.four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; overflow: visible; }
 .tabs.four .tab { padding: 8px 2px; font-size: 13px; text-align: center; }
 .field-t { font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
+.row-sub.when { color: var(--accent); font-weight: 600; font-size: 12px; }
+.when-chips { margin: 0 0 10px; }
+#ml-new, #hm-receipt { margin-bottom: 10px; }
+.when-chips { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scrollbar-width: none; margin: 4px -16px 10px; padding: 0 16px; }
+.when-chips::-webkit-scrollbar { display: none; }
+.when-chips .chip { flex: none; }
