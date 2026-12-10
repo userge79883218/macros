@@ -26,7 +26,7 @@ function offRow(p, i) {
 
 // Buscador: productos propios + Open Food Facts + escanear + crear manual.
 // onPick(producto guardado)
-export function pickProduct(onPick, title = 'Elegir producto', initial = '') {
+export function pickProduct(onPick, title = 'Elegir producto', initial = '', withOff = false) {
   sheet(title, (body, close) => {
     body.innerHTML = `
       <div class="search-bar">
@@ -43,7 +43,6 @@ export function pickProduct(onPick, title = 'Elegir producto', initial = '') {
     const foodsBox = $('#pp-foods', body);
     let foods = [];
     let offResults = [];
-    let timer;
 
     const renderLocal = () => {
       const t = norm(q.value);
@@ -53,7 +52,7 @@ export function pickProduct(onPick, title = 'Elegir producto', initial = '') {
       if (t) items = items.slice(0, 15);
       list.innerHTML = items.length
         ? `${t ? '<h3 class="sec">Tus productos</h3>' : ''}${items.slice(0, 40).map((p) => productRow(p)).join('')}`
-        : `<p class="muted pad">${t ? '' : 'Escribe el nombre de un alimento o un producto de supermercado.'}</p>`;
+        : `<p class="muted pad">${t ? 'No tienes ningún producto guardado con ese nombre.' : 'Escribe el nombre de un alimento o un producto de supermercado.'}</p>`;
       // alimentos básicos (sin los que ya tienes guardados)
       const saved = new Set([...state.products.values()].map((p) => p.genericId).filter(Boolean));
       foods = t ? searchFoods(q.value).filter((f) => !saved.has(f.id)) : [];
@@ -62,9 +61,17 @@ export function pickProduct(onPick, title = 'Elegir producto', initial = '') {
             <div class="row-sub">${fmt(f.per100.kcal)} kcal · P ${fmt(f.per100.p, 1)} · C ${fmt(f.per100.c, 1)} · G ${fmt(f.per100.f, 1)} / 100 ${f.liquid ? 'ml' : 'g'}</div></div><span class="badge">Básico</span></button>`).join('')}</div>`
         : '';
     };
+    // Open Food Facts solo cuando lo pides con el botón (o con Intro).
+    let offOn = withOff;
+    const offButton = () => {
+      const t = q.value.trim();
+      offBox.innerHTML = t.length >= 2 ? `<button class="btn full off-btn" id="pp-offgo">Buscar «${esc(t)}» en Open Food Facts</button>
+        <p class="muted small center">Productos de supermercado de la base de datos abierta.</p>` : '';
+    };
     const searchOff = async () => {
       const t = q.value.trim();
-      if (t.length < 3) { offBox.innerHTML = ''; return; }
+      if (t.length < 2) { offBox.innerHTML = ''; return; }
+      offOn = true;
       offBox.innerHTML = `<p class="muted pad">Buscando productos de supermercado…</p>`;
       try {
         offResults = await searchByName(t);
@@ -80,16 +87,17 @@ export function pickProduct(onPick, title = 'Elegir producto', initial = '') {
         if (r) r.onclick = searchOff;
       }
     };
-    q.addEventListener('input', () => { renderLocal(); clearTimeout(timer); timer = setTimeout(searchOff, 1100); });
-    q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(timer); searchOff(); q.blur(); } });
+    q.addEventListener('input', () => { renderLocal(); offOn = false; offResults = []; offButton(); });
+    q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { searchOff(); q.blur(); } });
     renderLocal();
-    if (initial) searchOff();
+    if (initial && withOff) searchOff(); else offButton();
     setTimeout(() => q.focus(), 300);
 
     // "Volver" desde lo que se abra a continuación: reabre esta búsqueda con el mismo texto.
-    const ctx = { back: () => pickProduct(onPick, title, q.value) };
+    const ctx = { back: () => pickProduct(onPick, title, q.value, offOn) };
     const pick = (prod) => onPick(prod, ctx);
     body.addEventListener('click', (e) => {
+      if (e.target.closest('#pp-offgo')) { searchOff(); return; }
       const r = e.target.closest('[data-pid]');
       if (r) { close(); pick(state.products.get(r.dataset.pid)); return; }
       const fd = e.target.closest('[data-food]');
