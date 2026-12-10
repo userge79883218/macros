@@ -143,9 +143,10 @@ Extrae los productos comprados. Devuelve SOLO JSON: {"items":[{"raw":"texto tal 
 
 export function aiErrorText(e) {
   const msg = String(e && (e.message || e));
-  if (/app.?check|attestation|401|403|unauthenticated|permission/i.test(msg)) return 'La IA está bloqueada por App Check en Firebase. Mira las instrucciones de configuración; mientras tanto, puedes poner los macros a mano.';
+  const raw = ` (detalle: ${msg.slice(0, 140)})`;
+  if (/api.*not.*enabled|has not been used|disabled|SERVICE_DISABLED|not.*configured|api-not-enabled/i.test(msg)) return 'AI Logic no está activado en Firebase: en la consola, AI Services → AI Logic → Get started → Gemini Developer API.' + raw;
+  if (/app.?check|attestation|401|403|unauthenticated|permission/i.test(msg)) return 'La IA está bloqueada por App Check en Firebase: en App Check → APIs → Firebase AI Logic, quita la obligación (Unenforce).' + raw;
   if (/quota|429|exhausted|rate/i.test(msg)) return 'Se ha agotado la cuota gratuita de la IA por ahora. Prueba más tarde o pon los macros a mano.';
   if (/network|fetch|offline|Failed to/i.test(msg)) return 'Sin conexión: no se puede usar la IA ahora. Puedes poner los macros a mano.';
-  if (/api.*not.*enabled|has not been used|disabled/i.test(msg)) return 'AI Logic no está activado en Firebase (Gemini Developer API).';
   return `La IA no ha respondido (${msg.slice(0, 120)}). Puedes poner los macros a mano.`;
 }
