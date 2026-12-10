@@ -2,8 +2,8 @@
 import { app } from './fb.js';
 
 // Clave de reCAPTCHA Enterprise para App Check (Firebase la exige para usar AI Logic).
-// Déjala vacía si desactivas la "aplicación obligatoria" de App Check para AI Logic.
-export const APP_CHECK_SITE_KEY = '';
+// Debe estar registrada en Firebase → App Check → Apps (proveedor reCAPTCHA Enterprise).
+export const APP_CHECK_SITE_KEY = '6Lcqa0QuAAAAACrTUsvFjUApZgghyv0Moilj-XFW';
 
 // Se prueban en orden: si un modelo deja de existir, se usa el siguiente.
 // Modelos sin facturación (plan gratuito), del más capaz al más ligero. Si uno no existe, se prueba el siguiente.
