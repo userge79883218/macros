@@ -9,6 +9,11 @@ export const APP_CHECK_SITE_KEY = '';
 // Modelos sin facturación (plan gratuito), del más capaz al más ligero. Si uno no existe, se prueba el siguiente.
 const MODELS = ['gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
 
+// Errores que justifican probar con el siguiente modelo (no existe, sin cuota gratis para ese modelo, o tarda demasiado).
+const RETRY_NEXT = /not found|\b404\b|not supported|does not exist|unsupported|\b429\b|quota|RESOURCE_EXHAUSTED|TIMEOUT/i;
+const TIMEOUT_MS = 40000;
+const withTimeout = (p) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('TIMEOUT: la IA ha tardado más de 40 s')), TIMEOUT_MS))]);
+
 let sdk;
 async function load() {
   if (sdk) return sdk;
@@ -47,7 +52,7 @@ export async function askJSON(parts) {
   for (const name of MODELS) {
     try {
       const model = m.getGenerativeModel(ai, { model: name, generationConfig: { responseMimeType: 'application/json', temperature: 0.1 } });
-      const res = await model.generateContent(parts);
+      const res = await withTimeout(model.generateContent(parts));
       const txt = res.response.text().trim().replace(/^```(json)?/i, '').replace(/```$/, '').trim();
       const start = txt.search(/[[{]/);
       const end = Math.max(txt.lastIndexOf('}'), txt.lastIndexOf(']'));
@@ -55,7 +60,7 @@ export async function askJSON(parts) {
     } catch (e) {
       lastErr = e;
       const msg = String(e && (e.message || e));
-      if (!/not found|404|not supported|does not exist|unsupported/i.test(msg)) break;
+      if (!RETRY_NEXT.test(msg)) break;
     }
   }
   throw lastErr;
@@ -67,12 +72,12 @@ export async function estimateDay(text) {
   for (const name of MODELS) {
     try {
       const model = m.getGenerativeModel(ai, { model: name, generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } });
-      const res = await model.generateContent(PROMPT(text));
+      const res = await withTimeout(model.generateContent(PROMPT(text)));
       return { ...parse(res.response.text()), model: name };
     } catch (e) {
       lastErr = e;
       const msg = String(e && (e.message || e));
-      if (!/not found|404|not supported|does not exist|unsupported/i.test(msg)) break;
+      if (!RETRY_NEXT.test(msg)) break;
     }
   }
   throw lastErr;
@@ -144,10 +149,12 @@ Extrae los productos comprados. Devuelve SOLO JSON: {"items":[{"raw":"texto tal 
 
 export function aiErrorText(e) {
   const msg = String(e && (e.message || e));
-  const raw = ` (detalle: ${msg.slice(0, 140)})`;
+  const short = msg.replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  const raw = ` (detalle: ${short})`;
   if (/api.*not.*enabled|has not been used|disabled|SERVICE_DISABLED|not.*configured|api-not-enabled/i.test(msg)) return 'AI Logic no está activado en Firebase: en la consola, AI Services → AI Logic → Get started → Gemini Developer API.' + raw;
   if (/app.?check|attestation|401|403|unauthenticated|permission/i.test(msg)) return 'La IA está bloqueada por App Check en Firebase: en App Check → APIs → Firebase AI Logic, quita la obligación (Unenforce).' + raw;
-  if (/quota|429|exhausted|rate/i.test(msg)) return 'Se ha agotado la cuota gratuita de la IA por ahora. Prueba más tarde o pon los macros a mano.';
-  if (/network|fetch|offline|Failed to/i.test(msg)) return 'Sin conexión: no se puede usar la IA ahora. Puedes poner los macros a mano.';
-  return `La IA no ha respondido (${msg.slice(0, 120)}). Puedes poner los macros a mano.`;
+  if (/TIMEOUT/.test(msg)) return 'La IA ha tardado demasiado en responder. Prueba otra vez o pon los macros a mano.';
+  if (/\b429\b|quota|RESOURCE_EXHAUSTED|rate.?limit/i.test(msg)) return 'Se ha agotado la cuota gratuita de la IA por ahora. Prueba más tarde o pon los macros a mano.' + raw;
+  if (/Failed to fetch|NetworkError|network error|offline/i.test(msg)) return 'Sin conexión: no se puede usar la IA ahora. Puedes poner los macros a mano.';
+  return `La IA no ha respondido (${short}). Puedes poner los macros a mano.`;
 }
